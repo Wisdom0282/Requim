@@ -1,0 +1,1716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Resident Evil: Requiem</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Crimson+Pro:ital,wght@0,300;0,400;1,300;1,400&family=Share+Tech+Mono&display=swap');
+
+/* ══════════════════════════════════════════
+   DESIGN TOKENS
+══════════════════════════════════════════ */
+:root {
+  /* Core palette */
+  --void:    #03020100;
+  --bg:      #080503;
+  --panel:   #0f0a07;
+  --panel2:  #140d09;
+  --surface: #1c1108;
+  --lift:    #221408;
+
+  /* RE Brand Red */
+  --re-red:  #aa1a1a;
+  --re-red2: #c8392b;
+  --re-red3: #e85540;
+  --re-glow: rgba(200,57,43,0.25);
+
+  /* Gold / Currency */
+  --gold:    #c4943a;
+  --gold2:   #e8be60;
+  --gold3:   #f5d880;
+  --amber:   #8a6820;
+
+  /* Text */
+  --txt-hi:  #e0d0b0;
+  --txt-md:  #a89870;
+  --txt-lo:  #5a5040;
+  --txt-dim: #342e26;
+
+  /* Status */
+  --ok:      #28a018;
+  --okglow:  #40c828;
+  --warn:    #c08818;
+  --danger:  #d03020;
+  --purple:  #9030c0;
+  --purpleglow: #c058f0;
+
+  /* Border system */
+  --b-dim:   rgba(180,80,20,0.12);
+  --b-md:    rgba(180,80,20,0.25);
+  --b-hi:    rgba(200,57,43,0.55);
+  --b-sel:   #c8392b;
+  --b-gold:  rgba(196,148,58,0.4);
+  --b-rare:  rgba(196,148,58,0.28);
+
+  /* Fonts */
+  --f-head: 'Cinzel', serif;
+  --f-body: 'Crimson Pro', serif;
+  --f-mono: 'Share Tech Mono', monospace;
+
+  /* Transitions */
+  --t-fast: 0.15s cubic-bezier(0.4,0,0.2,1);
+  --t-med:  0.25s cubic-bezier(0.4,0,0.2,1);
+  --t-slow: 0.4s  cubic-bezier(0.4,0,0.2,1);
+}
+
+/* ══════════════════════════════════════════
+   RESET & BASE
+══════════════════════════════════════════ */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+html, body {
+  background: var(--bg);
+  color: var(--txt-hi);
+  font-family: var(--f-body);
+  height: 100vh;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+button { font-family: inherit; border: none; outline: none; cursor: pointer; }
+button:focus-visible { outline: 1px solid var(--re-red2); }
+
+/* ══════════════════════════════════════════
+   CINEMATIC BACKGROUND SYSTEM
+══════════════════════════════════════════ */
+.bg-layer {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+}
+
+#bg-base {
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 105%, rgba(100,25,8,0.55) 0%, transparent 65%),
+    radial-gradient(ellipse 35% 60% at 2%   55%, rgba(70,15,5,0.45)  0%, transparent 58%),
+    radial-gradient(ellipse 35% 50% at 98%  30%, rgba(55,12,4,0.38)  0%, transparent 55%),
+    linear-gradient(170deg, #0c0806 0%, #100906 40%, #0a0604 70%, #050302 100%);
+  z-index: 0;
+}
+
+#bg-grain {
+  z-index: 1; opacity: 0.3;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.08'/%3E%3C/svg%3E");
+  background-size: 256px 256px;
+}
+
+#bg-vignette {
+  z-index: 2;
+  background: radial-gradient(ellipse 85% 85% at 50% 50%, transparent 30%, rgba(0,0,0,0.85) 100%);
+}
+
+#bg-scanlines {
+  z-index: 3;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0px, transparent 2px,
+    rgba(0,0,0,0.025) 2px, rgba(0,0,0,0.025) 4px
+  );
+}
+
+/* ── Floating dust particles ── */
+#particles { position:fixed; inset:0; z-index:4; pointer-events:none; overflow:hidden; }
+.pt {
+  position: absolute;
+  border-radius: 50%;
+  animation: ptFloat linear infinite;
+}
+@keyframes ptFloat {
+  0%   { transform:translateY(104vh) translateX(0px);   opacity:0; }
+  7%   { opacity:0.65; }
+  93%  { opacity:0.2; }
+  100% { transform:translateY(-4vh)  translateX(28px);  opacity:0; }
+}
+
+/* ── Blood drips from top ── */
+#bloodline {
+  position: fixed; top:0; left:0; right:0; height:56px;
+  z-index: 5; pointer-events:none;
+}
+.drip {
+  position: absolute; top:0;
+  border-radius: 0 0 40% 40%;
+  background: linear-gradient(180deg, var(--re-red) 0%, rgba(170,26,26,0.3) 70%, transparent 100%);
+  animation: dripDown linear infinite;
+}
+@keyframes dripDown {
+  0%   { height:0;   opacity:0.9; }
+  60%  { opacity:0.7; }
+  100% { height:52px; opacity:0; }
+}
+
+/* ══════════════════════════════════════════
+   FULL SCREEN LAYOUT
+══════════════════════════════════════════ */
+#game-ui {
+  position: relative; z-index: 10;
+  width: 100vw; height: 100vh;
+  display: grid;
+  grid-template-rows: 54px 1fr 48px;
+  animation: uiReveal 0.8s cubic-bezier(0.4,0,0.2,1) both;
+}
+@keyframes uiReveal {
+  from { opacity:0; transform:scale(1.012); }
+  to   { opacity:1; transform:scale(1); }
+}
+
+/* ══════════════════════════════════════════
+   ━━━ TOP HUD BAR ━━━
+══════════════════════════════════════════ */
+#hud-top {
+  display: grid;
+  grid-template-columns: 340px 1fr 340px;
+  align-items: center;
+  padding: 0 20px;
+  background: rgba(5,3,2,0.97);
+  border-bottom: 1px solid var(--b-md);
+  position: relative;
+  z-index: 20;
+}
+#hud-top::after {
+  content: '';
+  position: absolute; bottom: -1px; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--re-red) 25%, var(--re-red2) 50%, var(--re-red) 75%, transparent 100%);
+}
+
+/* ── Character Block ── */
+.char-hud { display:flex; align-items:center; gap:12px; }
+
+.char-avatar {
+  width: 38px; height: 38px;
+  border: 1px solid var(--re-red);
+  background: linear-gradient(135deg, #2a1508, #0d0806);
+  position: relative; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  font-size: 18px;
+  box-shadow: 0 0 10px rgba(170,26,26,0.3), inset 0 0 8px rgba(0,0,0,0.5);
+}
+.char-avatar::before {
+  content:''; position:absolute; inset:-3px;
+  border:1px solid rgba(170,26,26,0.2);
+  pointer-events:none;
+}
+
+.char-info {}
+.char-name {
+  font-family: var(--f-head);
+  font-size: 10px; font-weight: 700;
+  letter-spacing: 3px; text-transform: uppercase;
+  color: var(--txt-hi); margin-bottom: 5px;
+}
+
+.vital-bars { display:flex; gap:8px; }
+.vb { display:flex; flex-direction:column; gap:2px; }
+.vb-label {
+  font-family: var(--f-mono);
+  font-size: 7px; letter-spacing: 2px;
+  color: var(--txt-lo); text-transform: uppercase;
+}
+.vb-track {
+  width: 64px; height: 4px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(170,26,26,0.2);
+  overflow: hidden; position:relative;
+}
+.vb-fill { height:100%; position:relative; }
+.vf-hp  {
+  width:26%;
+  background: linear-gradient(90deg, #7a1010, #cc2020);
+  animation: hpPulse 2s ease-in-out infinite;
+}
+.vf-inf { width:44%; background: linear-gradient(90deg, var(--purple), var(--purpleglow)); }
+.vf-stm { width:65%; background: linear-gradient(90deg, #5a2808, #b06020); }
+@keyframes hpPulse {
+  0%,100% { box-shadow: 0 0 3px rgba(200,40,20,0.4); }
+  50%     { box-shadow: 0 0 8px rgba(200,40,20,0.8); }
+}
+
+.infection-tag {
+  font-family: var(--f-mono);
+  font-size: 9px; letter-spacing: 2px;
+  color: var(--purpleglow);
+  text-shadow: 0 0 8px var(--purpleglow);
+  animation: pulse 1.4s step-end infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0;} }
+
+/* ── Center Branding ── */
+.hud-center { text-align:center; }
+.hud-subtitle {
+  font-family: var(--f-body);
+  font-style: italic; font-size: 10px;
+  color: var(--txt-lo); letter-spacing: 1.5px;
+  margin-bottom: 2px;
+}
+.hud-title {
+  font-family: var(--f-head);
+  font-size: 15px; font-weight: 900;
+  letter-spacing: 7px; text-transform: uppercase;
+  color: var(--txt-hi);
+  text-shadow: 0 0 20px rgba(200,57,43,0.35), 0 0 40px rgba(200,57,43,0.15);
+}
+
+/* ── Right HUD ── */
+.hud-right { display:flex; align-items:center; justify-content:flex-end; gap:24px; }
+
+.timer-hud {}
+.timer-label {
+  font-family: var(--f-mono); font-size:7px;
+  letter-spacing:3px; color:var(--txt-lo);
+  text-transform:uppercase; text-align:right;
+}
+.timer-value {
+  font-family: var(--f-mono); font-size:20px;
+  letter-spacing:3px; color:var(--warn);
+  text-shadow: 0 0 8px rgba(192,136,24,0.5);
+  transition: color 0.5s;
+  text-align: right;
+}
+.timer-value.crit {
+  color: var(--re-red2);
+  text-shadow: 0 0 12px rgba(200,57,43,0.6);
+  animation: pulse 0.9s step-end infinite;
+}
+
+.currency-hud { display:flex; align-items:center; gap:9px; }
+.currency-icon {
+  width: 32px; height: 32px;
+  border: 1px solid var(--b-gold);
+  background: rgba(196,148,58,0.08);
+  display:flex; align-items:center; justify-content:center;
+  font-size: 14px; color: var(--gold);
+  position: relative;
+  animation: coinGlow 3.5s ease-in-out infinite;
+}
+.currency-icon::before {
+  content:''; position:absolute; inset:-2px;
+  border: 1px solid rgba(196,148,58,0.15);
+}
+@keyframes coinGlow {
+  0%,100% { box-shadow: 0 0 4px rgba(196,148,58,0.2); }
+  50%     { box-shadow: 0 0 14px rgba(232,190,96,0.45); }
+}
+.currency-info {}
+.currency-amount {
+  font-family: var(--f-head);
+  font-size: 20px; font-weight: 700;
+  color: var(--gold2);
+  text-shadow: 0 0 12px rgba(196,148,58,0.35);
+  line-height: 1;
+}
+.currency-label {
+  font-family: var(--f-mono);
+  font-size: 7px; letter-spacing:3px;
+  color: var(--amber); margin-top:2px;
+}
+
+/* ══════════════════════════════════════════
+   ━━━ MAIN MARKETPLACE GRID ━━━
+══════════════════════════════════════════ */
+#market-grid {
+  display: grid;
+  grid-template-columns: 258px 1fr 295px;
+  overflow: hidden;
+}
+
+/* ══════════════════════════════════════════
+   SHARED PANEL SYSTEM
+══════════════════════════════════════════ */
+.mp { /* market panel */
+  background: rgba(8,5,3,0.6);
+  border-right: 1px solid var(--b-dim);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  animation: panelIn 0.6s cubic-bezier(0.4,0,0.2,1) both;
+}
+.mp:nth-child(1) { animation-delay:0.1s; }
+.mp:nth-child(2) { animation-delay:0.2s; }
+.mp:nth-child(3) { animation-delay:0.1s; }
+.mp:last-child   { border-right: none; }
+@keyframes panelIn {
+  from { opacity:0; transform:translateY(6px); }
+  to   { opacity:1; transform:none; }
+}
+
+/* Panel header */
+.mp-head {
+  padding: 0 16px;
+  height: 38px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid var(--b-dim);
+  background: rgba(6,4,2,0.7);
+  flex-shrink: 0;
+  position: relative;
+}
+.mp-head::before {
+  content: '';
+  position: absolute; bottom:0; left:0; right:0; height:1px;
+  background: linear-gradient(90deg, transparent, rgba(170,26,26,0.3), transparent);
+}
+.mp-head-left { display:flex; align-items:center; gap:8px; }
+.mp-head-dot {
+  width: 6px; height: 6px; border-radius:50%;
+  background: var(--re-red2);
+  box-shadow: 0 0 6px var(--re-red2);
+  animation: dotPulse 2s ease-in-out infinite;
+}
+@keyframes dotPulse { 0%,100%{opacity:1;} 50%{opacity:0.35;} }
+.mp-title {
+  font-family: var(--f-head);
+  font-size: 9px; font-weight: 700;
+  letter-spacing: 4px; text-transform: uppercase;
+  color: var(--txt-md);
+}
+.mp-badge {
+  font-family: var(--f-mono);
+  font-size: 8px; letter-spacing:2px;
+  color: var(--txt-lo);
+}
+
+/* ══════════════════════════════════════════
+   ━━━ LEFT PANEL — VENDOR ━━━
+══════════════════════════════════════════ */
+#mp-vendor {}
+
+/* Vendor portrait area */
+.vendor-display {
+  padding: 20px 16px 16px;
+  border-bottom: 1px solid var(--b-dim);
+  display: flex; flex-direction:column; align-items:center; gap:12px;
+  flex-shrink: 0;
+  background:
+    radial-gradient(ellipse 90% 60% at 50% 30%, rgba(60,20,5,0.5), transparent),
+    radial-gradient(ellipse 100% 40% at 50% 100%, rgba(30,10,3,0.4), transparent);
+  position: relative;
+}
+
+/* Decorative corner brackets */
+.vendor-display::before {
+  content: '';
+  position: absolute; top:12px; left:12px;
+  width:20px; height:20px;
+  border-top:1px solid var(--re-red);
+  border-left:1px solid var(--re-red);
+}
+.vendor-display::after {
+  content: '';
+  position: absolute; top:12px; right:12px;
+  width:20px; height:20px;
+  border-top:1px solid var(--re-red);
+  border-right:1px solid var(--re-red);
+}
+
+.vp-outer {
+  width:100px; height:120px;
+  border:1px solid rgba(170,26,26,0.4);
+  position:relative; overflow:hidden;
+  background: linear-gradient(170deg, #221408 0%, #0c0805 100%);
+  box-shadow:
+    0 0 0 1px rgba(170,26,26,0.1),
+    inset 0 0 20px rgba(0,0,0,0.6),
+    0 8px 24px rgba(0,0,0,0.5);
+}
+/* Eerie red eyes */
+.vp-outer::before {
+  content:'';
+  position:absolute; top:26px; left:50%; transform:translateX(-50%);
+  width:48px; height:10px;
+  background:
+    radial-gradient(ellipse 40% 90% at 26% 50%, rgba(210,50,35,0.95), transparent),
+    radial-gradient(ellipse 40% 90% at 74% 50%, rgba(210,50,35,0.95), transparent);
+  animation: eyePulse 5.5s ease-in-out infinite;
+  z-index:3;
+}
+@keyframes eyePulse {
+  0%,100% { opacity:1; }
+  25%     { opacity:0.1; }
+  65%     { opacity:0.9; }
+  80%     { opacity:0.3; }
+}
+/* Candle ground glow */
+.vp-outer::after {
+  content:'';
+  position:absolute; bottom:0; left:0; right:0; height:28px;
+  background:linear-gradient(0deg, rgba(160,65,10,0.3), transparent);
+  animation:candleFlicker 2.5s ease-in-out infinite; z-index:2;
+}
+@keyframes candleFlicker { 0%,100%{opacity:0.5;} 50%{opacity:1;} }
+
+.vp-silhouette {
+  position:absolute; bottom:-4px; left:50%; transform:translateX(-50%);
+  font-size:68px; line-height:1; z-index:1;
+  filter: sepia(0.5) brightness(0.7) contrast(1.1);
+  animation: vendorSway 9s ease-in-out infinite;
+}
+@keyframes vendorSway {
+  0%,100% { transform:translateX(-50%) rotate(0deg); }
+  35%     { transform:translateX(calc(-50% - 2px)) rotate(-1.2deg); }
+  70%     { transform:translateX(calc(-50% + 1px)) rotate(0.7deg); }
+}
+
+/* Bottom brackets */
+.vp-bot-l, .vp-bot-r {
+  position:absolute; bottom:12px; width:20px; height:20px;
+  border-bottom:1px solid var(--re-red);
+}
+.vp-bot-l { left:12px; border-left:1px solid var(--re-red); }
+.vp-bot-r { right:12px; border-right:1px solid var(--re-red); }
+
+.vendor-nameplate {
+  text-align:center;
+}
+.vname-main {
+  font-family: var(--f-head);
+  font-size:14px; font-weight:900; letter-spacing:2px;
+  color:var(--txt-hi);
+  text-shadow:0 0 12px rgba(196,148,58,0.25);
+}
+.vname-title {
+  font-family:var(--f-body);
+  font-style:italic; font-size:11px;
+  color:var(--txt-lo); margin-top:2px;
+}
+
+.trust-meter { width:100%; }
+.trust-top {
+  display:flex; justify-content:space-between; align-items:center;
+  font-family:var(--f-mono); font-size:8px; letter-spacing:2px;
+  color:var(--txt-lo); margin-bottom:4px;
+}
+.trust-val { color:var(--gold); }
+.trust-track {
+  width:100%; height:4px;
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(196,148,58,0.2);
+  overflow:hidden; position:relative;
+}
+.trust-fill {
+  height:100%; width:68%;
+  background:linear-gradient(90deg, var(--amber), var(--gold2));
+  box-shadow:0 0 6px var(--gold);
+  position:relative;
+}
+.trust-fill::after {
+  content:''; position:absolute; right:0; top:-2px; bottom:-2px;
+  width:2px; background:var(--gold3);
+  box-shadow:0 0 5px var(--gold3);
+}
+
+/* Vendor story */
+.vendor-story {
+  flex:1; overflow-y:auto; padding:14px 16px;
+  scrollbar-width:thin; scrollbar-color:rgba(170,26,26,0.3) transparent;
+}
+::-webkit-scrollbar { width:3px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:rgba(170,26,26,0.35); }
+
+.story-chapter { margin-bottom:16px; }
+.story-tag {
+  font-family:var(--f-mono); font-size:8px;
+  letter-spacing:3px; color:var(--re-red2);
+  text-transform:uppercase;
+  display:flex; align-items:center; gap:8px; margin-bottom:7px;
+}
+.story-tag::after {
+  content:''; flex:1; height:1px;
+  background:linear-gradient(90deg, rgba(170,26,26,0.3), transparent);
+}
+.story-text {
+  font-family:var(--f-body); font-style:italic;
+  font-size:12.5px; line-height:1.85;
+  color:rgba(224,208,176,0.52);
+}
+.story-text .hi-name   { color:var(--txt-hi);     font-style:normal; font-weight:400; }
+.story-text .hi-red    { color:var(--re-red2);    font-style:normal; }
+.story-text .hi-gold   { color:var(--gold);       font-style:normal; }
+.story-text .hi-purple { color:var(--purpleglow); font-style:normal; }
+
+/* Vendor tip */
+.vendor-tip {
+  padding:10px 16px; flex-shrink:0;
+  border-top:1px solid var(--b-dim);
+  background:rgba(196,148,58,0.04);
+  display:flex; gap:8px; align-items:flex-start;
+}
+.tip-diamond { color:var(--gold); font-size:10px; flex-shrink:0; margin-top:1px; }
+.tip-body {
+  font-family:var(--f-mono); font-size:8.5px;
+  line-height:1.65; color:var(--txt-md);
+}
+
+/* ══════════════════════════════════════════
+   ━━━ CENTER PANEL — ITEM GRID ━━━
+══════════════════════════════════════════ */
+#mp-shop {}
+
+/* Threat / urgency strip */
+.urgency-bar {
+  padding: 7px 16px;
+  border-bottom: 1px solid var(--b-dim);
+  background: rgba(170,26,26,0.06);
+  flex-shrink:0;
+  display:flex; align-items:center; gap:12px;
+}
+.urg-label {
+  font-family:var(--f-mono); font-size:8px;
+  letter-spacing:3px; color:var(--re-red2);
+  flex-shrink:0; text-transform:uppercase;
+}
+.urg-track {
+  flex:1; height:4px;
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(170,26,26,0.2);
+  overflow:hidden;
+}
+.urg-fill {
+  height:100%; width:64%;
+  background:linear-gradient(90deg, #7a1010, var(--re-red), var(--re-red3));
+  box-shadow:0 0 8px rgba(200,57,43,0.5);
+  animation:urgPulse 2.8s ease-in-out infinite;
+}
+@keyframes urgPulse { 0%,100%{opacity:0.72;} 50%{opacity:1; box-shadow:0 0 14px rgba(200,57,43,0.7);} }
+.urg-note {
+  font-family:var(--f-body); font-style:italic;
+  font-size:10px; color:rgba(224,208,176,0.35);
+  flex-shrink:0;
+}
+
+/* Category Navigation */
+.cat-nav {
+  display:flex;
+  border-bottom:1px solid var(--b-dim);
+  flex-shrink:0;
+  background:rgba(5,3,2,0.4);
+}
+.cat-btn {
+  flex:1; padding:0 4px; height:46px;
+  background:transparent; cursor:pointer;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+  border-right:1px solid var(--b-dim);
+  border-bottom:2px solid transparent;
+  transition:background var(--t-fast), border-color var(--t-fast);
+  position:relative;
+}
+.cat-btn:last-child { border-right:none; }
+.cat-btn .ci { font-size:16px; opacity:0.45; transition:opacity var(--t-fast); }
+.cat-btn .cl {
+  font-family:var(--f-mono); font-size:8px;
+  letter-spacing:2px; text-transform:uppercase;
+  color:var(--txt-lo); transition:color var(--t-fast);
+}
+.cat-btn .cn {
+  position:absolute; top:5px; right:8px;
+  font-family:var(--f-mono); font-size:8px;
+  color:var(--re-red2); opacity:0;
+  transition:opacity var(--t-fast);
+}
+.cat-btn:hover { background:rgba(170,26,26,0.06); }
+.cat-btn:hover .ci { opacity:0.85; }
+.cat-btn:hover .cl { color:var(--txt-md); }
+.cat-btn.active {
+  background:rgba(170,26,26,0.1);
+  border-bottom-color:var(--re-red2);
+}
+.cat-btn.active .ci { opacity:1; }
+.cat-btn.active .cl { color:var(--re-red2); }
+.cat-btn.active .cn { opacity:1; }
+
+/* ── ITEM CARDS ── */
+.shop-grid {
+  flex:1; overflow-y:auto; padding:10px 11px;
+  display:grid; grid-template-columns:1fr 1fr;
+  gap:8px; align-content:start;
+  scrollbar-width:thin; scrollbar-color:rgba(170,26,26,0.3) transparent;
+}
+
+/* THE ITEM CARD — central design element */
+.item-card {
+  border:1px solid var(--b-dim);
+  background: linear-gradient(145deg, rgba(22,13,8,0.9) 0%, rgba(14,9,5,0.95) 100%);
+  padding:13px 12px 11px;
+  cursor:pointer; position:relative; overflow:hidden;
+  display:flex; flex-direction:column; gap:9px;
+  transition:
+    border-color var(--t-med),
+    background var(--t-med),
+    transform var(--t-med),
+    box-shadow var(--t-med);
+}
+
+/* Subtle texture overlay on each card */
+.item-card::before {
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(135deg, rgba(255,255,255,0.02) 0%, transparent 50%);
+  pointer-events:none;
+}
+
+/* Left selection indicator */
+.item-card::after {
+  content:'';
+  position:absolute; left:0; top:20%; bottom:20%; width:0;
+  background:var(--re-red2);
+  box-shadow:0 0 8px var(--re-red2);
+  transition:width var(--t-fast), opacity var(--t-fast);
+  opacity:0;
+}
+
+.item-card:hover {
+  border-color:var(--b-hi);
+  background:linear-gradient(145deg, rgba(28,16,9,0.95) 0%, rgba(18,11,6,0.98) 100%);
+  transform:translateY(-2px);
+  box-shadow:0 8px 24px rgba(0,0,0,0.5), 0 0 16px rgba(170,26,26,0.1);
+}
+
+.item-card.selected {
+  border-color:var(--b-sel);
+  background:linear-gradient(145deg, rgba(34,16,8,0.96) 0%, rgba(22,10,6,0.98) 100%);
+  transform:translateY(-2px);
+  box-shadow:0 8px 28px rgba(0,0,0,0.55), 0 0 20px rgba(200,57,43,0.2), inset 0 0 18px rgba(170,26,26,0.06);
+}
+.item-card.selected::after { width:2px; opacity:1; top:15%; bottom:15%; }
+
+.item-card.rarity-rare {
+  border-color:var(--b-rare);
+}
+.item-card.rarity-rare:hover {
+  border-color:var(--b-gold);
+  box-shadow:0 8px 24px rgba(0,0,0,0.5), 0 0 16px rgba(196,148,58,0.12);
+}
+.item-card.rarity-rare.selected {
+  border-color:var(--gold);
+  box-shadow:0 8px 28px rgba(0,0,0,0.55), 0 0 20px rgba(196,148,58,0.2);
+}
+
+.item-card.state-locked {
+  opacity:0.28; cursor:not-allowed;
+}
+.item-card.state-locked:hover {
+  transform:none; border-color:var(--b-dim);
+  box-shadow:none;
+}
+.item-card.state-sold { opacity:0.35; cursor:not-allowed; }
+
+/* Card: icon row */
+.card-top {
+  display:flex; justify-content:space-between; align-items:flex-start;
+}
+.card-icon {
+  width:44px; height:44px;
+  border:1px solid rgba(170,26,26,0.18);
+  background:rgba(6,4,2,0.8);
+  display:flex; align-items:center; justify-content:center;
+  font-size:24px; position:relative;
+  flex-shrink:0;
+}
+.card-icon::after {
+  content:''; position:absolute; inset:0;
+  background:radial-gradient(ellipse at 50% 30%, rgba(255,255,255,0.04), transparent 70%);
+  pointer-events:none;
+}
+.rarity-rare .card-icon { border-color:rgba(196,148,58,0.2); }
+
+/* Rarity / status badge */
+.card-badge {
+  font-family:var(--f-mono); font-size:8px;
+  letter-spacing:1px; padding:2px 7px;
+  text-transform:uppercase; border:1px solid;
+  height:fit-content;
+}
+.badge-new      { color:var(--re-red2);    border-color:rgba(170,26,26,0.5);     background:rgba(170,26,26,0.14); }
+.badge-rare     { color:var(--gold);       border-color:var(--b-gold);           background:rgba(196,148,58,0.1); }
+.badge-critical { color:var(--re-red3);    border-color:rgba(232,85,64,0.55);    background:rgba(232,85,64,0.12); animation:pulse 1.5s step-end infinite; }
+.badge-lore     { color:var(--purpleglow); border-color:rgba(192,88,240,0.45);   background:rgba(144,48,192,0.12); }
+.badge-quest    { color:var(--purpleglow); border-color:rgba(192,88,240,0.45);   background:rgba(144,48,192,0.12); }
+.badge-limited  { color:#d09030;           border-color:rgba(208,144,48,0.5);    background:rgba(208,144,48,0.1); }
+.badge-sold     { color:var(--txt-lo);     border-color:rgba(90,80,64,0.3);      background:transparent; }
+
+/* Card: name */
+.card-name {
+  font-family:var(--f-head);
+  font-size:12px; font-weight:700;
+  letter-spacing:0.8px; color:var(--txt-hi);
+  line-height:1.2;
+}
+
+/* Card: flavor */
+.card-flavor {
+  font-family:var(--f-body); font-style:italic;
+  font-size:11px; line-height:1.6;
+  color:rgba(168,152,112,0.5);
+}
+
+/* Card: footer */
+.card-foot {
+  display:flex; justify-content:space-between; align-items:center;
+  margin-top:auto;
+  padding-top:8px;
+  border-top:1px solid var(--b-dim);
+}
+.card-price {
+  font-family:var(--f-head); font-size:15px; font-weight:700;
+  color:var(--gold); display:flex; align-items:center; gap:3px;
+}
+.card-price .psym { font-size:10px; color:var(--amber); }
+.card-price.no-gold { color:var(--re-red2); }
+.card-price.free-item { color:var(--purpleglow); }
+
+.card-stock { display:flex; align-items:center; gap:5px; }
+.stock-dot { width:6px; height:6px; border-radius:50%; }
+.stock-ok  { background:var(--okglow);  box-shadow:0 0 4px var(--okglow); }
+.stock-low { background:var(--warn);    box-shadow:0 0 4px var(--warn); animation:pulse 2s step-end infinite; }
+.stock-out { background:var(--txt-lo); }
+.stock-num { font-family:var(--f-mono); font-size:8px; letter-spacing:1px; color:var(--txt-lo); }
+
+/* ══════════════════════════════════════════
+   ━━━ RIGHT PANEL — DETAIL + PURCHASE ━━━
+══════════════════════════════════════════ */
+#mp-detail { background:rgba(8,5,3,0.65); }
+
+.detail-scroll {
+  flex:1; overflow-y:auto;
+  scrollbar-width:thin; scrollbar-color:rgba(170,26,26,0.25) transparent;
+}
+
+/* Item name hero */
+.detail-hero {
+  padding:16px 16px 13px;
+  border-bottom:1px solid var(--b-dim);
+  background:linear-gradient(170deg, rgba(34,18,8,0.6) 0%, transparent 100%);
+}
+.detail-name {
+  font-family:var(--f-head);
+  font-size:18px; font-weight:900; letter-spacing:1px;
+  color:var(--txt-hi); line-height:1.1; margin-bottom:4px;
+}
+.detail-type {
+  font-family:var(--f-mono); font-size:8px;
+  letter-spacing:3px; color:var(--re-red2);
+  text-transform:uppercase;
+  display:flex; align-items:center; gap:6px;
+}
+.detail-type::before { content:'◈'; }
+
+/* Lore quote */
+.detail-lore {
+  padding:12px 16px;
+  border-bottom:1px solid var(--b-dim);
+}
+.detail-lore-text {
+  font-family:var(--f-body); font-style:italic;
+  font-size:12.5px; line-height:1.9;
+  color:rgba(224,208,176,0.5);
+  padding-left:12px;
+  border-left:2px solid rgba(170,26,26,0.35);
+}
+.detail-lore-text .dn { color:var(--txt-hi);     font-style:normal; }
+.detail-lore-text .dr { color:var(--re-red2);    font-style:normal; }
+.detail-lore-text .dg { color:var(--gold);       font-style:normal; }
+
+/* Stat bars */
+.detail-stats {
+  padding:12px 16px;
+  border-bottom:1px solid var(--b-dim);
+}
+.stat-section-title {
+  font-family:var(--f-mono); font-size:8px;
+  letter-spacing:4px; color:var(--txt-lo);
+  text-transform:uppercase; margin-bottom:10px;
+}
+.stat-row { display:flex; align-items:center; gap:9px; margin-bottom:8px; }
+.stat-row:last-child { margin-bottom:0; }
+.stat-label {
+  font-family:var(--f-mono); font-size:8px;
+  letter-spacing:1px; color:var(--txt-lo);
+  width:56px; flex-shrink:0; text-transform:uppercase;
+}
+.stat-track {
+  flex:1; height:4px;
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(255,255,255,0.06);
+  overflow:hidden;
+}
+.stat-bar { height:100%; transition:width 0.6s cubic-bezier(0.4,0,0.2,1); }
+.sb-dmg  { background:linear-gradient(90deg, #7a1010, var(--re-red2)); }
+.sb-rng  { background:linear-gradient(90deg, var(--amber), var(--gold)); }
+.sb-crit { background:linear-gradient(90deg, #1a4808, var(--okglow)); }
+.sb-spd  { background:linear-gradient(90deg, #5a2408, #b85820); }
+.sb-inf  { background:linear-gradient(90deg, var(--purple), var(--purpleglow)); }
+.stat-value {
+  font-family:var(--f-mono); font-size:9px;
+  color:var(--txt-md); width:24px; text-align:right; flex-shrink:0;
+}
+
+/* Strategy grid */
+.detail-strategy {
+  padding:12px 16px;
+  border-bottom:1px solid var(--b-dim);
+}
+.strat-title {
+  font-family:var(--f-mono); font-size:8px;
+  letter-spacing:4px; color:var(--gold);
+  text-transform:uppercase; margin-bottom:9px;
+}
+.strat-cells {
+  display:grid; grid-template-columns:1fr 1fr; gap:6px;
+}
+.strat-cell {
+  padding:9px 10px;
+  border:1px solid var(--b-dim);
+  background:rgba(6,4,2,0.65);
+  transition:border-color var(--t-fast);
+}
+.strat-cell:hover { border-color:var(--b-md); }
+.sc-ico { font-size:13px; margin-bottom:4px; display:block; }
+.sc-lbl {
+  font-family:var(--f-mono); font-size:7px;
+  letter-spacing:2px; color:var(--txt-lo);
+  text-transform:uppercase; margin-bottom:3px;
+}
+.sc-val {
+  font-family:var(--f-body); font-size:11.5px;
+  line-height:1.35; color:var(--txt-md);
+}
+.sc-val.v-ok     { color:var(--okglow); }
+.sc-val.v-warn   { color:var(--warn); }
+.sc-val.v-danger { color:var(--re-red2); }
+.sc-val.v-gold   { color:var(--gold); }
+
+/* Purchase zone */
+.detail-purchase {
+  padding:14px 16px;
+  border-bottom:1px solid var(--b-dim);
+}
+.purchase-row {
+  display:flex; align-items:flex-end;
+  justify-content:space-between; margin-bottom:13px;
+}
+.purchase-price {
+  font-family:var(--f-head);
+  font-size:28px; font-weight:900;
+  color:var(--gold2);
+  text-shadow:0 0 16px rgba(196,148,58,0.4);
+  display:flex; align-items:center; gap:4px;
+  line-height:1;
+}
+.purchase-price .sym {
+  font-size:15px; color:var(--gold); margin-right:1px;
+}
+
+.qty-control { display:flex; align-items:center; gap:9px; }
+.qty-btn {
+  width:28px; height:28px;
+  border:1px solid rgba(170,26,26,0.35);
+  background:rgba(170,26,26,0.1);
+  color:var(--txt-md); font-size:17px; line-height:1;
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; transition:all var(--t-fast);
+  font-family:var(--f-mono);
+}
+.qty-btn:hover {
+  background:rgba(200,57,43,0.28);
+  border-color:var(--re-red2); color:var(--txt-hi);
+}
+.qty-num {
+  font-family:var(--f-mono); font-size:18px;
+  color:var(--txt-hi); width:22px; text-align:center;
+  line-height:1;
+}
+
+/* BUY BUTTON — the most important interactive element */
+.btn-acquire {
+  width:100%; height:44px;
+  font-family:var(--f-head); font-size:12px;
+  font-weight:700; letter-spacing:6px;
+  text-transform:uppercase; color:var(--txt-hi);
+  background:linear-gradient(135deg, rgba(170,26,26,0.55) 0%, rgba(85,8,8,0.92) 100%);
+  border:1px solid rgba(170,26,26,0.6);
+  cursor:pointer; position:relative; overflow:hidden;
+  transition:all var(--t-med);
+  text-shadow:0 0 8px rgba(255,255,255,0.15);
+}
+.btn-acquire::before {
+  content:''; position:absolute;
+  top:0; left:-100%; width:100%; height:100%;
+  background:linear-gradient(90deg, transparent, rgba(255,255,255,0.07), transparent);
+  transition:left var(--t-slow);
+}
+.btn-acquire:hover {
+  background:linear-gradient(135deg, rgba(200,57,43,0.65) 0%, rgba(170,26,26,0.98) 100%);
+  border-color:var(--re-red2);
+  box-shadow:0 0 24px rgba(200,57,43,0.4), inset 0 0 14px rgba(170,26,26,0.1);
+}
+.btn-acquire:hover::before { left:100%; }
+.btn-acquire:active { transform:scale(0.99); }
+
+.btn-acquire.disabled {
+  color:var(--txt-lo); cursor:not-allowed;
+  background:rgba(8,5,3,0.85);
+  border-color:rgba(170,26,26,0.15);
+  box-shadow:none;
+}
+.btn-acquire.disabled:hover::before { left:-100%; }
+
+.btn-sell {
+  width:100%; height:32px; margin-top:6px;
+  font-family:var(--f-mono); font-size:8px;
+  letter-spacing:4px; text-transform:uppercase;
+  color:var(--txt-lo);
+  background:transparent;
+  border:1px solid rgba(255,255,255,0.07);
+  cursor:pointer; transition:all var(--t-fast);
+}
+.btn-sell:hover { color:var(--txt-md); border-color:rgba(255,255,255,0.14); }
+
+/* Mini inventory */
+.detail-inventory {
+  padding:12px 16px;
+  border-bottom:1px solid var(--b-dim);
+}
+.inv-header {
+  display:flex; justify-content:space-between; align-items:center;
+  font-family:var(--f-mono); font-size:8px;
+  letter-spacing:3px; color:var(--txt-lo);
+  text-transform:uppercase; margin-bottom:8px;
+}
+.inv-used { color:var(--txt-md); }
+.inv-cells {
+  display:grid; grid-template-columns:repeat(5,1fr); gap:4px;
+}
+.inv-slot {
+  aspect-ratio:1;
+  border:1px solid rgba(170,26,26,0.1);
+  background:rgba(6,4,2,0.75);
+  display:flex; align-items:center; justify-content:center;
+  font-size:14px; cursor:pointer; position:relative;
+  transition:border-color var(--t-fast);
+}
+.inv-slot:hover { border-color:rgba(170,26,26,0.3); }
+.inv-slot.has { border-color:rgba(170,26,26,0.18); }
+.inv-slot .sc {
+  position:absolute; bottom:1px; right:2px;
+  font-family:var(--f-mono); font-size:7px; color:var(--gold);
+}
+.inv-slot.empty::after {
+  content:''; width:7px; height:7px;
+  border:1px dashed rgba(224,208,176,0.07);
+}
+
+/* Active objective */
+.detail-objective {
+  padding:12px 16px;
+}
+.obj-tag {
+  font-family:var(--f-mono); font-size:8px;
+  letter-spacing:4px; color:var(--re-red2);
+  text-transform:uppercase; margin-bottom:9px;
+}
+.obj-chapter {
+  font-family:var(--f-head); font-size:10px;
+  letter-spacing:2px; color:var(--txt-md);
+  margin-bottom:7px; opacity:0.65;
+}
+.obj-body {
+  font-family:var(--f-body); font-style:italic;
+  font-size:12px; line-height:1.85;
+  color:rgba(224,208,176,0.48); margin-bottom:10px;
+}
+.obj-body .or { color:var(--re-red2); font-style:normal; }
+.obj-list {
+  font-family:var(--f-mono); font-size:8px;
+  line-height:2.1; letter-spacing:1px;
+}
+.obj-active { color:var(--txt-hi); }
+.obj-done   { color:var(--txt-lo); }
+
+/* ══════════════════════════════════════════
+   ━━━ BOTTOM HUD BAR ━━━
+══════════════════════════════════════════ */
+#hud-bot {
+  display:grid; grid-template-columns:auto 1fr auto;
+  align-items:center; gap:20px; padding:0 20px;
+  background:rgba(4,2,1,0.97);
+  border-top:1px solid var(--b-md);
+  position:relative; z-index:20;
+}
+#hud-bot::before {
+  content:''; position:absolute; top:-1px;
+  left:5%; right:5%; height:1px;
+  background:linear-gradient(90deg, transparent, rgba(170,26,26,0.5), transparent);
+}
+
+/* Key bindings */
+.keybinds { display:flex; gap:14px; }
+.kb { display:flex; align-items:center; gap:5px; }
+.key {
+  font-family:var(--f-mono); font-size:8px;
+  padding:3px 8px; letter-spacing:1px;
+  border:1px solid rgba(224,208,176,0.2);
+  background:rgba(224,208,176,0.04);
+  color:var(--txt-hi);
+  box-shadow:0 2px 0 rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.04);
+}
+.kaction {
+  font-family:var(--f-mono); font-size:8px;
+  letter-spacing:2px; color:var(--txt-lo);
+  text-transform:uppercase;
+}
+
+/* News ticker */
+.news-feed { overflow:hidden; position:relative; }
+.news-feed::before, .news-feed::after {
+  content:''; position:absolute; top:0; bottom:0; width:40px;
+  z-index:2; pointer-events:none;
+}
+.news-feed::before { left:0;  background:linear-gradient(90deg,  rgba(4,2,1,0.97), transparent); }
+.news-feed::after  { right:0; background:linear-gradient(270deg, rgba(4,2,1,0.97), transparent); }
+
+.news-track {
+  display:flex; align-items:center; gap:40px;
+  white-space:nowrap;
+  animation:newsScroll 60s linear infinite;
+}
+@keyframes newsScroll {
+  0%   { transform:translateX(100vw); }
+  100% { transform:translateX(-300%); }
+}
+.news-item {
+  display:flex; align-items:center; gap:8px;
+  font-family:var(--f-body); font-style:italic;
+  font-size:11.5px; color:rgba(168,152,112,0.38);
+}
+.news-item::before {
+  content:'◆'; font-size:6px;
+  color:var(--re-red); font-style:normal;
+}
+.news-item .na { color:var(--re-red2);    font-style:normal; }
+.news-item .ng { color:var(--gold);       font-style:normal; }
+
+/* Chapter ID */
+.chapter-id {
+  font-family:var(--f-head); font-style:italic;
+  font-size:9px; letter-spacing:2px;
+  color:var(--txt-lo); opacity:0.65;
+  white-space:nowrap;
+}
+
+/* ══════════════════════════════════════════
+   ENTRANCE STAGGER
+══════════════════════════════════════════ */
+#mp-vendor { animation:slideFromLeft 0.65s cubic-bezier(0.4,0,0.2,1) 0.1s both; }
+#mp-shop   { animation:riseUp 0.65s cubic-bezier(0.4,0,0.2,1) 0.2s both; }
+#mp-detail { animation:slideFromRight 0.65s cubic-bezier(0.4,0,0.2,1) 0.1s both; }
+
+@keyframes slideFromLeft  { from{transform:translateX(-18px);opacity:0;} to{transform:none;opacity:1;} }
+@keyframes riseUp         { from{transform:translateY(12px);opacity:0;}  to{transform:none;opacity:1;} }
+@keyframes slideFromRight { from{transform:translateX(18px);opacity:0;}  to{transform:none;opacity:1;} }
+</style>
+</head>
+<body>
+
+<!-- BACKGROUND SYSTEM -->
+<div class="bg-layer" id="bg-base"></div>
+<div class="bg-layer" id="bg-grain"></div>
+<div class="bg-layer" id="bg-vignette"></div>
+<div class="bg-layer" id="bg-scanlines"></div>
+<div id="particles"></div>
+<div id="bloodline"></div>
+
+<!-- ════════════════════════════════════════
+     GAME UI
+════════════════════════════════════════ -->
+<div id="game-ui">
+
+  <!-- ━━━ TOP HUD ━━━ -->
+  <div id="hud-top">
+    <div class="char-hud">
+      <div class="char-avatar">🦷</div>
+      <div class="char-info">
+        <div class="char-name">Elara Voss</div>
+        <div class="vital-bars">
+          <div class="vb">
+            <div class="vb-label">HP</div>
+            <div class="vb-track"><div class="vb-fill vf-hp"></div></div>
+          </div>
+          <div class="vb">
+            <div class="vb-label">INF</div>
+            <div class="vb-track"><div class="vb-fill vf-inf"></div></div>
+          </div>
+          <div class="vb">
+            <div class="vb-label">STM</div>
+            <div class="vb-track"><div class="vb-fill vf-stm"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="infection-tag">⬡ VEIL STAGE II</div>
+    </div>
+
+    <div class="hud-center">
+      <div class="hud-subtitle">— underground exchange —</div>
+      <div class="hud-title">Market of Last Rites</div>
+    </div>
+
+    <div class="hud-right">
+      <div class="timer-hud">
+        <div class="timer-label">⟳ CYCLE ENDS IN</div>
+        <div class="timer-value crit" id="timer">02:41:08</div>
+      </div>
+      <div class="currency-hud">
+        <div class="currency-icon">⊕</div>
+        <div class="currency-info">
+          <div class="currency-amount" id="gold">4,820</div>
+          <div class="currency-label">PESETAS</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ━━━ MARKET GRID ━━━ -->
+  <div id="market-grid">
+
+    <!-- LEFT: VENDOR DOSSIER -->
+    <div class="mp" id="mp-vendor">
+      <div class="mp-head">
+        <div class="mp-head-left">
+          <div class="mp-head-dot"></div>
+          <span class="mp-title">Vendor Dossier</span>
+        </div>
+        <span class="mp-badge">TRUST 68/100</span>
+      </div>
+
+      <div class="vendor-display">
+        <div class="vp-outer">
+          <span class="vp-silhouette">🧥</span>
+        </div>
+        <div class="vp-bot-l"></div>
+        <div class="vp-bot-r"></div>
+        <div class="vendor-nameplate">
+          <div class="vname-main">Silas Crowe</div>
+          <div class="vname-title">"Purveyor of what the dead left behind"</div>
+        </div>
+        <div class="trust-meter">
+          <div class="trust-top">
+            <span>RAPPORT</span>
+            <span class="trust-val">CORDIAL</span>
+          </div>
+          <div class="trust-track">
+            <div class="trust-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="vendor-story">
+        <div class="story-chapter">
+          <div class="story-tag">Who Is Crowe</div>
+          <p class="story-text">Nobody knows where <span class="hi-name">Silas Crowe</span> came from before the outbreak. Some say he was a <span class="hi-purple">Umbrella logistics officer</span> who deserted when the first bodies moved. What is certain: he survived three district purges, knows the tunnels better than the rats, and his prices have kept more survivors alive than the <span class="hi-red">BSAA extraction teams</span> ever managed.</p>
+        </div>
+        <div class="story-chapter">
+          <div class="story-tag">The Voss Connection</div>
+          <p class="story-text">He noticed your name on your ID tag the moment you walked in. His hand moved toward the <span class="hi-gold">Voss .44 Revolver</span> behind the glass.<br><br><em>"Inspector Voss came to me six nights ago. Bought three suppressants and one grenade. She was heading to the <span class="hi-red">Quarantine Vault</span>. I don't know what she found. I know she hasn't come back."</em></p>
+        </div>
+        <div class="story-chapter">
+          <div class="story-tag">The Third Cycle</div>
+          <p class="story-text">You are already at <span class="hi-red">Stage II</span>. When the third cycle begins, every infected host becomes a <span class="hi-red">Vector</span> — spreading through touch, through breath, through proximity alone. You have less than three hours. Whatever your mother found in that Vault, you need to find it first.</p>
+        </div>
+      </div>
+
+      <div class="vendor-tip">
+        <span class="tip-diamond">◆</span>
+        <span class="tip-body">Bring Crowe the Umbrella Field Notes to push rapport past 80 — his hidden stock unlocks including the Vault Clearance Key which cannot be purchased any other way.</span>
+      </div>
+    </div>
+
+    <!-- CENTER: ITEM GRID -->
+    <div class="mp" id="mp-shop">
+      <div class="mp-head">
+        <div class="mp-head-left">
+          <div class="mp-head-dot"></div>
+          <span class="mp-title">Available Stock</span>
+        </div>
+        <span class="mp-badge">REFRESHES · 3 VISITS</span>
+      </div>
+
+      <div class="urgency-bar">
+        <span class="urg-label">⬡ CYCLE</span>
+        <div class="urg-track"><div class="urg-fill"></div></div>
+        <span class="urg-note">Stage III imminent</span>
+      </div>
+
+      <div class="cat-nav">
+        <button class="cat-btn active" onclick="setTab(this,'weapons')">
+          <span class="ci">⚔</span><span class="cl">Weapons</span><span class="cn">5</span>
+        </button>
+        <button class="cat-btn" onclick="setTab(this,'medical')">
+          <span class="ci">💉</span><span class="cl">Medical</span><span class="cn">3</span>
+        </button>
+        <button class="cat-btn" onclick="setTab(this,'upgrades')">
+          <span class="ci">⚙</span><span class="cl">Upgrades</span><span class="cn">4</span>
+        </button>
+        <button class="cat-btn" onclick="setTab(this,'relics')">
+          <span class="ci">📜</span><span class="cl">Relics</span><span class="cn">2</span>
+        </button>
+      </div>
+
+      <div class="shop-grid" id="shop-grid"></div>
+    </div>
+
+    <!-- RIGHT: ITEM DETAIL -->
+    <div class="mp" id="mp-detail">
+      <div class="mp-head">
+        <div class="mp-head-left">
+          <div class="mp-head-dot"></div>
+          <span class="mp-title">Inspection</span>
+        </div>
+        <span class="mp-badge" id="dh-type">SIDEARM</span>
+      </div>
+
+      <div class="detail-scroll">
+
+        <div class="detail-hero">
+          <div class="detail-name" id="d-name">Voss .44 Revolver</div>
+          <div class="detail-type" id="d-type">SIDEARM — HEAVY CALIBRE</div>
+        </div>
+
+        <div class="detail-lore">
+          <div class="detail-lore-text" id="d-lore">
+            Found on a dead constable in Sector 9. The wolf's-head engraving matches the crest of the <span class="dn">Harrowmere City Watch</span> — disbanded three weeks ago when the <span class="dr">first mass reanimation</span> was reported. Whoever carried this before you didn't survive long enough to spend their last <span class="dg">pesetas</span>.
+          </div>
+        </div>
+
+        <div class="detail-stats">
+          <div class="stat-section-title">◈ Combat Profile</div>
+          <div class="stat-row"><span class="stat-label">Damage</span>  <div class="stat-track"><div class="stat-bar sb-dmg"  id="sb-dmg"  style="width:85%"></div></div><span class="stat-value" id="sv-dmg">85</span></div>
+          <div class="stat-row"><span class="stat-label">Range</span>   <div class="stat-track"><div class="stat-bar sb-rng"  id="sb-rng"  style="width:52%"></div></div><span class="stat-value" id="sv-rng">52</span></div>
+          <div class="stat-row"><span class="stat-label">Crit</span>    <div class="stat-track"><div class="stat-bar sb-crit" id="sb-crit" style="width:38%"></div></div><span class="stat-value" id="sv-crit">38</span></div>
+          <div class="stat-row"><span class="stat-label">Speed</span>   <div class="stat-track"><div class="stat-bar sb-spd"  id="sb-spd"  style="width:30%"></div></div><span class="stat-value" id="sv-spd">30</span></div>
+          <div class="stat-row"><span class="stat-label">Inf Bonus</span><div class="stat-track"><div class="stat-bar sb-inf"  id="sb-inf"  style="width:0%"></div></div><span class="stat-value" id="sv-inf">—</span></div>
+        </div>
+
+        <div class="detail-strategy">
+          <div class="strat-title">◆ Purchase Strategy</div>
+          <div class="strat-cells">
+            <div class="strat-cell"><span class="sc-ico">⚡</span><div class="sc-lbl">Priority</div><div class="sc-val v-danger" id="sc-pri">HIGH — Buy now</div></div>
+            <div class="strat-cell"><span class="sc-ico">⊕</span><div class="sc-lbl">After Purchase</div><div class="sc-val v-warn" id="sc-rem">2,420 left</div></div>
+            <div class="strat-cell"><span class="sc-ico">⚔</span><div class="sc-lbl">Synergy</div><div class="sc-val v-ok" id="sc-syn">+40% vs Vectors</div></div>
+            <div class="strat-cell"><span class="sc-ico">📦</span><div class="sc-lbl">Stock</div><div class="sc-val" id="sc-stk">Only 1 available</div></div>
+          </div>
+        </div>
+
+        <div class="detail-purchase">
+          <div class="purchase-row">
+            <div class="purchase-price"><span class="sym">⊕</span><span id="d-price">2,400</span></div>
+            <div class="qty-control">
+              <button class="qty-btn" onclick="chQty(-1)">−</button>
+              <span class="qty-num" id="qty">1</span>
+              <button class="qty-btn" onclick="chQty(1)">+</button>
+            </div>
+          </div>
+          <button class="btn-acquire" id="btn-buy" onclick="doBuy()">⊕  Acquire</button>
+          <button class="btn-sell">↩  Sell from Inventory</button>
+        </div>
+
+        <div class="detail-inventory">
+          <div class="inv-header">
+            <span>◈ Inventory</span>
+            <span class="inv-used">7 / 20 slots</span>
+          </div>
+          <div class="inv-cells">
+            <div class="inv-slot has">🔫<span class="sc">×1</span></div>
+            <div class="inv-slot has">🔪<span class="sc">×1</span></div>
+            <div class="inv-slot has">💉<span class="sc">×3</span></div>
+            <div class="inv-slot has">🧪<span class="sc">×2</span></div>
+            <div class="inv-slot has">💣<span class="sc">×2</span></div>
+            <div class="inv-slot has">🔦<span class="sc">×1</span></div>
+            <div class="inv-slot has">📋<span class="sc">×1</span></div>
+            <div class="inv-slot empty"></div>
+            <div class="inv-slot empty"></div>
+            <div class="inv-slot empty"></div>
+          </div>
+        </div>
+
+        <div class="detail-objective">
+          <div class="obj-tag">◈ Active Objective</div>
+          <div class="obj-chapter">Chapter IV — The Deep Below</div>
+          <div class="obj-body">Reach the <span class="or">Quarantine Vault</span> before the Veil parasite enters its third cycle. Your mother went in six nights ago. She has not come out.</div>
+          <div class="obj-list">
+            <div class="obj-active">▶ Find the Quarantine Vault</div>
+            <div class="obj-done">▷ Locate Inspector Voss Sr.</div>
+            <div class="obj-done">▷ Stop the Third Cycle</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div><!-- /market-grid -->
+
+  <!-- ━━━ BOTTOM HUD ━━━ -->
+  <div id="hud-bot">
+    <div class="keybinds">
+      <div class="kb"><span class="key">E</span><span class="kaction">Buy</span></div>
+      <div class="kb"><span class="key">Q</span><span class="kaction">Sell</span></div>
+      <div class="kb"><span class="key">Tab</span><span class="kaction">Inventory</span></div>
+      <div class="kb"><span class="key">R</span><span class="kaction">Inspect</span></div>
+      <div class="kb"><span class="key">M</span><span class="kaction">Map</span></div>
+      <div class="kb"><span class="key">Esc</span><span class="kaction">Leave</span></div>
+    </div>
+
+    <div class="news-feed">
+      <div class="news-track">
+        <span class="news-item">Sector 7 quarantine wall <span class="na">BREACHED</span> — 200+ undead hosts confirmed and rising</span>
+        <span class="news-item">BSAA Bravo team radio silence for <span class="ng">18 hours</span> near the Eastern Vault entrance</span>
+        <span class="news-item">Veil parasite reclassified <span class="na">Stage IV biohazard</span> — no confirmed cure or vaccine</span>
+        <span class="news-item">Inspector Voss Sr. — last transmission: <span class="ng">"It's not a parasite. It's a key."</span></span>
+        <span class="news-item">Crowe's market location changes every <span class="ng">3 visits</span> — memorise the tunnel chalk markers</span>
+        <span class="news-item"><span class="na">Third cycle begins in under 3 hours</span> — all Stage II hosts become simultaneous Vectors</span>
+        <span class="news-item">Quarantine Vault sealed by <span class="ng">Umbrella directive, 1998</span> — inner seal broken from inside last week</span>
+      </div>
+    </div>
+
+    <div class="chapter-id">Resident Evil: Requiem — Ch. IV</div>
+  </div>
+
+</div>
+
+<script>
+/* ═══════════════════════════════════════
+   DATA
+═══════════════════════════════════════ */
+const CATALOG = {
+  weapons: [
+    {
+      id:'rev', ico:'🔫', name:'Voss .44 Revolver', type:'SIDEARM — HEAVY CALIBRE',
+      badge:'badge-new', bl:'NEW', rarity:'',
+      flavor:'"Slow to reload. Lethal at close range. The wolf\'s-head engraving belonged to someone who ran out of bullets."',
+      lore:'Found on a dead constable in Sector 9. The engraving matches the crest of the <span class="dn">Harrowmere City Watch</span> — disbanded when the <span class="dr">first mass reanimation</span> was reported. Whoever carried this didn\'t survive long enough to spend their last <span class="dg">pesetas</span>.',
+      price:2400, stock:1, maxq:1,
+      stats:{ dmg:85, rng:52, crit:38, spd:30, inf:0 },
+      strat:{ pri:['HIGH — Buy before leaving','v-danger'], syn:'+40% vs Vectors', stk:'Only 1 available' }
+    },
+    {
+      id:'blade', ico:'🗡️', name:'Plague-Forged Blade', type:'MELEE — BIOLOGICAL',
+      badge:'badge-rare', bl:'RARE', rarity:'rarity-rare',
+      flavor:'"The resin coating came from a Type-B hive node. Crowe won\'t say how he extracted it without becoming infected."',
+      lore:'Blade tempered in <span class="dr">Veil resin</span> harvested from a live hive. Inflicts a slow-burn biological effect on infected targets, disrupting parasite communication signals entirely. Crowe wrapped the handle himself — the old cloth belonged to someone else.',
+      price:1800, stock:1, maxq:1,
+      stats:{ dmg:62, rng:15, crit:55, spd:70, inf:90 },
+      strat:{ pri:['CRITICAL vs Hive Hosts','v-danger'], syn:'Disrupts Vector Sync', stk:'Only 1 left' }
+    },
+    {
+      id:'gren', ico:'💣', name:'Incendiary Grenade', type:'EXPLOSIVE — AREA',
+      badge:'badge-limited', bl:'×3 ONLY', rarity:'',
+      flavor:'"Five-metre scorch. Enough to clear a nest — or buy thirty seconds to run. Crowe recommends running."',
+      lore:'Standard-issue <span class="dn">BSAA incendiary</span> from an overrun depot. Each one left in Harrowmere is one fewer resource for survivors behind you. Buy what you truly need. No more than that.',
+      price:680, stock:3, maxq:3,
+      stats:{ dmg:95, rng:40, crit:10, spd:5, inf:0 },
+      strat:{ pri:['HIGH — Nest clearance','v-danger'], syn:'Destroys hive nodes', stk:'3 units available' }
+    },
+    {
+      id:'sawn', ico:'🔩', name:'Sawn-Off Scattergun', type:'SHOTGUN — CLOSE RANGE',
+      badge:'badge-new', bl:'NEW', rarity:'',
+      flavor:'"Brutal at three metres. Useless at thirty. Know your corridors before you commit to this."',
+      lore:'Custom-cut with a hacksaw — the owner cared more about concealment than accuracy. <span class="dr">High spread</span> at close range makes it devastating inside the Vault\'s narrow access corridors.',
+      price:1200, stock:2, maxq:2,
+      stats:{ dmg:92, rng:20, crit:25, spd:45, inf:0 },
+      strat:{ pri:['MEDIUM — Tunnel combat','v-warn'], syn:'Ideal for Vault corridors', stk:'2 available' }
+    },
+    {
+      id:'gauss', ico:'🔒', name:'Prototype Gauss Pistol', type:'EXPERIMENTAL — LOCKED',
+      badge:'badge-quest', bl:'QUEST', rarity:'rarity-rare',
+      flavor:'"Complete The Warden\'s Debt first. Crowe says it hums like it\'s already thinking about the next shot."',
+      lore:'BSAA experimental railgun-sidearm hybrid. Requires completing <span class="dn">The Warden\'s Debt</span>. Crowe won\'t touch it himself. "It hums," he said, stepping away from it. "Like it\'s thinking." He hasn\'t moved it since it arrived.',
+      price:6200, stock:1, maxq:1,
+      stats:{ dmg:98, rng:88, crit:65, spd:55, inf:40 },
+      strat:{ pri:['LOCKED — Quest required','v-danger'], syn:'BSAA classified', stk:'Quest locked' },
+      locked: true
+    },
+  ],
+  medical: [
+    {
+      id:'sup', ico:'⚗️', name:'Mutagenic Suppressant', type:'MEDICINE — ANTI-VEIL',
+      badge:'badge-critical', bl:'CRITICAL', rarity:'rarity-rare',
+      flavor:'"Delays Veil progression by 24 hours. Bitter enough to taste like a punishment. You\'ll take it anyway."',
+      lore:'Developed by a former <span class="dn">Umbrella virologist</span> whose name Crowe refuses to share. It doesn\'t cure the Veil — nothing does. It slows Stage II progression. At <span class="dr">Stage III</span>, nothing works. There are two left in stock.',
+      price:1200, stock:2, maxq:2,
+      stats:{ dmg:0, rng:0, crit:0, spd:0, inf:60 },
+      strat:{ pri:['CRITICAL — You are Stage II','v-danger'], syn:'Delays Stage III by 24h', stk:'ONLY 2 LEFT' }
+    },
+    {
+      id:'kit', ico:'🩹', name:'Field Trauma Kit', type:'MEDICAL — HEALING',
+      badge:'badge-new', bl:'NEW', rarity:'',
+      flavor:'"Stops bleeding. Sets fractures. Does absolutely nothing for what is growing inside you."',
+      lore:'Assembled from hospital supply crates before the east district fell. Sterile bandages, morphine tabs, bone splints. Crowe made each one himself — exact, methodical. He has clearly done this before. Many times.',
+      price:480, stock:4, maxq:4,
+      stats:{ dmg:0, rng:0, crit:0, spd:0, inf:0 },
+      strat:{ pri:['MEDIUM — HP recovery','v-warn'], syn:'+50 HP on use', stk:'4 available' }
+    },
+    {
+      id:'adr', ico:'💉', name:'Combat Adrenaline Shot', type:'MEDICAL — STIMULANT',
+      badge:'badge-limited', bl:'×2 ONLY', rarity:'',
+      flavor:'"Your hands will shake for an hour afterward. You won\'t care — you\'ll still be alive."',
+      lore:'Military-grade stimulant used by <span class="dn">special operations units</span>. Boosts speed, reaction time, pain resistance. Side effects: tremors, tunnel vision. At too high a dose — cardiac arrest. Crowe sells two. He recommends one.',
+      price:920, stock:2, maxq:2,
+      stats:{ dmg:0, rng:0, crit:0, spd:60, inf:0 },
+      strat:{ pri:['HIGH — Pre-Vault prep','v-danger'], syn:'+30% speed, 15 seconds', stk:'2 available' }
+    },
+  ],
+  upgrades: [
+    {
+      id:'brace', ico:'🔧', name:'Stabilised Stock Brace', type:'UPGRADE — PRECISION',
+      badge:'badge-new', bl:'NEW', rarity:'',
+      flavor:'"Forty percent reduction in sway. The difference between hitting the head and hitting the wall behind it."',
+      lore:'A reinforced cheek rest fabricated from recovered parts. Crowe ground the metal himself — the edge is slightly rough but the function is perfect. Applies to all bolt-action and semi-automatic rifles.',
+      price:950, stock:2, maxq:2,
+      stats:{ dmg:10, rng:40, crit:20, spd:0, inf:0 },
+      strat:{ pri:['MEDIUM — Precision build','v-warn'], syn:'−40% weapon sway', stk:'2 available' }
+    },
+    {
+      id:'mag', ico:'⚙', name:'Extended Magazine ×12', type:'UPGRADE — CAPACITY',
+      badge:'badge-new', bl:'NEW', rarity:'',
+      flavor:'"Twelve extra rounds. In a corridor of thirty Vectors, this is the line between making it and becoming one."',
+      lore:'Modified aftermarket magazine body. Fits most 9mm platforms. The modification was done by someone who understood weapons engineering — each spring correctly tensioned, each follower polished. A professional did this work.',
+      price:620, stock:3, maxq:3,
+      stats:{ dmg:0, rng:0, crit:0, spd:15, inf:0 },
+      strat:{ pri:['LOW — Convenience','v-ok'], syn:'+12 rounds per mag', stk:'3 available' }
+    },
+    {
+      id:'sil', ico:'🔇', name:'Improvised Suppressor', type:'UPGRADE — STEALTH',
+      badge:'badge-limited', bl:'×1 ONLY', rarity:'rarity-rare',
+      flavor:'"Not silent. Quiet enough that the things three rooms away don\'t hear you fire."',
+      lore:'Machined from a water pipe and heat-resistant packing. Functional for approximately <span class="dn">40 shots</span> before degradation. The Vault corridors are narrow. Noise attracts Vectors from adjacent chambers. This changes that.',
+      price:1400, stock:1, maxq:1,
+      stats:{ dmg:-5, rng:0, crit:0, spd:-10, inf:0 },
+      strat:{ pri:['HIGH — Vault stealth','v-danger'], syn:'Avoids Hive alert triggers', stk:'Only 1 exists' }
+    },
+    {
+      id:'det', ico:'📡', name:'Bio-Pulse Detector', type:'UPGRADE — SCANNER',
+      badge:'badge-rare', bl:'RARE', rarity:'rarity-rare',
+      flavor:'"Vibrates when a Veil host is within 15 metres. It doesn\'t say which direction. It just says be afraid."',
+      lore:'Prototype BSAA device built to track <span class="dn">Type-C Vector hosts</span> through walls. Crowe had three. This is the last. The other two went out with survivors who did not return.',
+      price:1750, stock:1, maxq:1,
+      stats:{ dmg:0, rng:0, crit:0, spd:0, inf:20 },
+      strat:{ pri:['CRITICAL — Vault navigation','v-danger'], syn:'Detects Vectors at 15m', stk:'Last one exists' }
+    },
+  ],
+  relics: [
+    {
+      id:'notes', ico:'📋', name:'Umbrella Field Notes', type:'RELIC — STORY ITEM',
+      badge:'badge-lore', bl:'LORE', rarity:'rarity-rare',
+      flavor:'"Pages written in a hand your mother would recognise immediately. The last entry is dated three days ago."',
+      lore:'Recovered from a dead <span class="dn">Umbrella scientist</span> near the Vault entrance. Describes a deliberate bioweapon release — not an accident. The last three pages concern someone named <span class="dn">Elara Voss Senior</span> and a sequence code for the Vault\'s inner chamber. Crowe hasn\'t read past page two. He\'s afraid to.',
+      price:800, stock:1, maxq:1,
+      stats:{ dmg:0, rng:0, crit:0, spd:0, inf:0 },
+      strat:{ pri:['CRITICAL — Story unlock','v-danger'], syn:'Unlocks Vault inner chamber', stk:'Only 1 exists' }
+    },
+    {
+      id:'locket', ico:'📿', name:"Crowe's Silver Locket", type:'RELIC — TRUST ITEM',
+      badge:'badge-lore', bl:'LORE', rarity:'rarity-rare',
+      flavor:'"He slides it toward you without a word. He will not explain why. He just waits."',
+      lore:'Inside: a photograph of two children in a courtyard somewhere warm and far from here. He finally says: <em>"Their names were Lena and Piotr. If you find what happened to them — in the Vault records — you bring that back. Not the gun. Not the pesetas. <span class="dn">That.</span>"</em>',
+      price:0, stock:1, maxq:1,
+      stats:{ dmg:0, rng:0, crit:0, spd:0, inf:0 },
+      strat:{ pri:["QUEST — Crowe's arc",'v-ok'], syn:'Unlocks Crowe hidden ending', stk:'Cannot be refused' }
+    },
+  ],
+};
+
+/* ═══════════════════════════════════════
+   STATE
+═══════════════════════════════════════ */
+let gold = 4820;
+let qty  = 1;
+let tab  = 'weapons';
+let sel  = CATALOG.weapons[0];
+
+/* ═══════════════════════════════════════
+   RENDER SHOP GRID
+═══════════════════════════════════════ */
+function renderGrid(t) {
+  tab = t;
+  const grid = document.getElementById('shop-grid');
+  grid.innerHTML = '';
+
+  CATALOG[t].forEach(item => {
+    const canAfford = gold >= item.price;
+    const pipClass  = item.stock >= 3 ? 'stock-ok' : item.stock > 0 ? 'stock-low' : 'stock-out';
+    const priceClass= !item.price ? 'card-price free-item' : canAfford ? 'card-price' : 'card-price no-gold';
+    const priceText = !item.price ? 'FREE' : item.price.toLocaleString();
+
+    const card = document.createElement('div');
+    card.className = [
+      'item-card',
+      item.rarity || '',
+      item === sel ? 'selected' : '',
+      item.locked  ? 'state-locked' : '',
+      item.stock === 0 ? 'state-sold' : '',
+    ].filter(Boolean).join(' ');
+
+    card.innerHTML = `
+      <div class="card-top">
+        <div class="card-icon">${item.ico}</div>
+        <span class="card-badge ${item.badge}">${item.bl}</span>
+      </div>
+      <div class="card-name">${item.name}</div>
+      <div class="card-flavor">${item.flavor}</div>
+      <div class="card-foot">
+        <div class="${priceClass}">
+          <span class="psym">⊕</span>${priceText}
+        </div>
+        <div class="card-stock">
+          <div class="stock-dot ${pipClass}"></div>
+          <span class="stock-num">×${item.stock}</span>
+        </div>
+      </div>`;
+
+    if (!item.locked && item.stock > 0) {
+      card.addEventListener('click', () => { sel = item; qty = 1; renderGrid(t); updateDetail(); });
+    }
+    grid.appendChild(card);
+  });
+
+  updateDetail();
+}
+
+/* ═══════════════════════════════════════
+   UPDATE DETAIL PANEL
+═══════════════════════════════════════ */
+function updateDetail() {
+  if (!sel) return;
+  const s = sel.stats;
+
+  document.getElementById('d-name').textContent = sel.name;
+  document.getElementById('d-type').textContent = sel.type;
+  document.getElementById('dh-type').textContent = sel.type.split('—')[0].trim();
+  document.getElementById('d-lore').innerHTML = sel.lore;
+
+  setBar('sb-dmg',  'sv-dmg',  s.dmg);
+  setBar('sb-rng',  'sv-rng',  s.rng);
+  setBar('sb-crit', 'sv-crit', s.crit);
+  setBar('sb-spd',  'sv-spd',  s.spd);
+  setBar('sb-inf',  'sv-inf',  Math.abs(s.inf), s.inf === 0 ? '—' : s.inf);
+
+  // Strategy
+  document.getElementById('sc-pri').textContent  = sel.strat.pri[0];
+  document.getElementById('sc-pri').className    = 'sc-val ' + sel.strat.pri[1];
+  document.getElementById('sc-syn').textContent  = sel.strat.syn;
+  document.getElementById('sc-stk').textContent  = sel.strat.stk;
+
+  qty = Math.max(1, Math.min(qty, sel.maxq || sel.stock || 1));
+  const total = sel.price * qty;
+  const rem   = gold - total;
+  document.getElementById('sc-rem').textContent = rem >= 0 ? `⊕ ${rem.toLocaleString()} remaining` : 'Insufficient funds';
+  document.getElementById('sc-rem').className   = 'sc-val ' + (rem >= 0 ? 'v-warn' : 'v-danger');
+
+  // Purchase
+  document.getElementById('qty').textContent     = qty;
+  document.getElementById('d-price').textContent = total.toLocaleString();
+
+  const canBuy = gold >= total && !sel.locked && sel.stock > 0;
+  const btn = document.getElementById('btn-buy');
+  btn.className = 'btn-acquire' + (canBuy ? '' : ' disabled');
+  btn.textContent = sel.locked  ? '🔒  Quest Required'
+    : sel.stock === 0           ? '✕  Out of Stock'
+    : !canBuy                   ? '✕  Insufficient Funds'
+    : '⊕  Acquire';
+}
+
+function setBar(barId, valId, val, displayVal) {
+  document.getElementById(barId).style.width = `${Math.max(0, Math.min(100, Math.abs(val)))}%`;
+  document.getElementById(valId).textContent = displayVal !== undefined ? displayVal : (val || '—');
+}
+
+/* ═══════════════════════════════════════
+   INTERACTIONS
+═══════════════════════════════════════ */
+function setTab(el, t) {
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  sel = CATALOG[t][0];
+  qty = 1;
+  renderGrid(t);
+}
+
+function chQty(delta) {
+  if (!sel || sel.locked) return;
+  qty = Math.max(1, Math.min(sel.maxq || sel.stock, qty + delta));
+  updateDetail();
+}
+
+function doBuy() {
+  if (!sel || sel.locked || sel.stock === 0) return;
+  const total = sel.price * qty;
+  if (gold < total) return;
+  gold       -= total;
+  sel.stock  -= qty;
+  qty         = 1;
+  document.getElementById('gold').textContent = gold.toLocaleString();
+  renderGrid(tab);
+}
+
+/* ═══════════════════════════════════════
+   COUNTDOWN TIMER
+═══════════════════════════════════════ */
+let seconds = 2 * 3600 + 41 * 60 + 8;
+setInterval(() => {
+  if (seconds > 0) seconds--;
+  const h = String(Math.floor(seconds / 3600)).padStart(2,'0');
+  const m = String(Math.floor((seconds % 3600) / 60)).padStart(2,'0');
+  const s = String(seconds % 60).padStart(2,'0');
+  const el = document.getElementById('timer');
+  el.textContent = `${h}:${m}:${s}`;
+  el.className = 'timer-value' + (seconds < 3600 ? ' crit' : '');
+}, 1000);
+
+/* ═══════════════════════════════════════
+   ATMOSPHERE
+═══════════════════════════════════════ */
+// Particles
+const ptCont = document.getElementById('particles');
+for (let i = 0; i < 30; i++) {
+  const pt = document.createElement('div');
+  pt.className = 'pt';
+  const sz = Math.random() > 0.5 ? 1 : 2;
+  const isRed = Math.random() > 0.6;
+  pt.style.cssText = [
+    `left:${Math.random() * 100}%`,
+    `width:${sz}px`, `height:${sz}px`,
+    `background:rgba(${isRed ? '180,40,20' : '196,148,58'},${0.3 + Math.random() * 0.4})`,
+    `animation-duration:${10 + Math.random() * 15}s`,
+    `animation-delay:${-Math.random() * 24}s`,
+  ].join(';');
+  ptCont.appendChild(pt);
+}
+
+// Blood drips
+const drips = document.getElementById('bloodline');
+[4,10,17,24,31,39,47,55,62,69,76,83,90,96].forEach(pos => {
+  const d = document.createElement('div');
+  d.className = 'drip';
+  d.style.cssText = [
+    `left:${pos}%`,
+    `width:${Math.random() > 0.45 ? 1 : 2}px`,
+    `animation-duration:${3 + Math.random() * 5}s`,
+    `animation-delay:${-Math.random() * 9}s`,
+  ].join(';');
+  drips.appendChild(d);
+});
+
+/* ═══════════════════════════════════════
+   INIT
+═══════════════════════════════════════ */
+renderGrid('weapons');
+</script>
+</body>
+</html>
